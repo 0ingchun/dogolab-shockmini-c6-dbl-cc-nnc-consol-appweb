@@ -1,0 +1,21 @@
+.wave-tools{padding-top:16px;border-top:1px solid var(--line);margin-top:16px}
+.tool-report{font:.88rem/1.7 ui-monospace,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--muted);padding:12px;border:1px solid var(--line);border-radius:6px}
+.tool-report.compact{max-height:160px;overflow:auto}
+.wave-dialog{width:min(1180px,calc(100vw - 32px));max-width:calc(100vw - 32px);max-height:92vh;padding:22px;background:var(--panel);color:inherit;border:1px solid var(--line);border-radius:10px;overflow:auto}
+.wave-dialog::backdrop{background:#0009}
+.dialog-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;position:sticky;top:-22px;background:var(--panel);padding:16px 0;z-index:2;border-bottom:1px solid var(--line);margin-bottom:12px}
+.dialog-head h2{flex:1;min-width:160px;margin:0}
+.wave-dialog .actions{margin:12px 0}
+.physical-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.quantity{display:grid;grid-template-columns:minmax(0,1fr) 88px;gap:8px}
+.tool-error{color:#ff929e;white-space:pre-wrap}.tool-error:empty{display:none}
+.draw-editor,.timeline svg{display:block;width:100%;height:auto;aspect-ratio:3;background:#0b151d;border-radius:6px}
+.draw-editor{touch-action:none;cursor:crosshair}
+.timeline{margin-top:20px;padding-top:16px;border-top:1px solid var(--line)}
+.timeline.large svg{min-height:450px}
+.point-table{max-height:360px;overflow:auto}
+.point-table table{border-collapse:collapse;width:100%;font-size:.88rem;white-space:nowrap}
+.point-table th,.point-table td{padding:8px;border-bottom:1px solid var(--line);text-align:right}
+.point-table th{position:sticky;top:0;background:var(--panel)}
+@media(max-width:600px){.wave-dialog{padding:12px;width:calc(100vw - 16px);max-width:calc(100vw - 16px)}.dialog-head{top:-12px}.physical-fields{grid-template-columns:1fr}.wave-dialog .actions button{white-space:normal}.timeline.large svg{min-height:260px}.dialog-head button{font-size:.88rem;padding:8px}.draw-editor{min-height:210px}}
+@media(prefers-color-scheme:light){.tool-error{color:#b12937}}

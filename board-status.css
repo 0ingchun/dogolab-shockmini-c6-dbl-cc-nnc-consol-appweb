@@ -1,0 +1,8 @@
+.charge-card { margin-top: 1rem; padding: 1rem; border: 1px solid #385069; border-radius: 12px; background: #101e2b; }
+.charge-card h3 { margin: 0 0 .75rem; }
+.charge-indicator { display: inline-block; margin: 0; padding: .45rem .75rem; border: 1px solid currentColor; border-radius: 8px; font-weight: 600; }
+.charge-charging { color: #ffd080; background: #3b301b; }
+.charge-done { color: #8aebbe; background: #15392e; }
+.charge-both_active { color: #ffc2a6; background: #442a22; }
+.charge-no_indication, .charge-unknown { color: #b7c9dc; background: #202e3b; }
+#board-charge-levels { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.7; }

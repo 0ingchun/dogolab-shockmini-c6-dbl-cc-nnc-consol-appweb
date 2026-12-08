@@ -1,0 +1,12 @@
+{
+  "name": "dogolab-shockmini-c6-dbl-cc-nnc-consol-appweb",
+  "private": true,
+  "type": "module",
+  "description": "Dogolab Shockmini C6 NNC6521 dual-channel constant-current browser console",
+  "engines": {"node": ">=22"},
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "build": "node build.mjs",
+    "serve": "python serve.py"
+  }
+}

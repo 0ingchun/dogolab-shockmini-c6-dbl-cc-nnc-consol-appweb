@@ -1,0 +1,9 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>使用说明 · dogolab-shockmini-c6-dbl-cc-nnc-consol-appweb</title><link rel="stylesheet" href="style.css"></head><body>
+<header><div><h1>dogolab-shockmini-c6-dbl-cc-nnc-consol-appweb<span>使用说明</span></h1><p><a href="./">返回工作台</a> · <a href="PROTOCOL.md">原始通信协议</a></p></div></header>
+<main>
+<section class="panel"><h2>连接与初始化</h2><p>推荐桌面 Chrome / Edge，需支持 Web Serial 或 Web Bluetooth。选择 USB 串口或 NNC6521-C6-RAW 蓝牙设备，连接后读取信息，再到“初始化与校验”初始化。工程名称不改变设备广播名称或固件协议。</p><p>Web 1.8.0 使用原始协议 1，兼容性以 HELLO 能力字段为准；本网页不兼容 C3 调参固件。连接、导入、编辑和预览不会自动启动输出。</p></section>
+<section class="panel"><h2>波形和固定电流</h2><p>在每路预设中选择普通波形或固定电流，调整、预览并上传，再明确许可、手动启动。正反方向是芯片半周选择，实际端子极性须测量确认。</p><p>预设固定电流使用 DCLOAD，保留共享时钟；下方独立固定电流使用 DCSET，自动改为 ÷128。独立面板不是独立时钟，修改后可能需要重新上传另一通道。页面会使过期的上传确认失效。</p><p>board-10 及更新固件支持纯固定电流 1–600000 ms；普通/混合输出仍限 30000 ms，旧固件受其时钟预算限制。标称恒定段不等于已实测电流平直度或十分钟无断流。</p><p>按物理量生成先计算预览、查看误差，再应用到草稿；不自动上传。自定义波形可绘制和导入，非对称模式为两段各 64 点。不要把预览图当仪器采样。</p></section>
+<section class="panel"><h2>检测与板载硬件</h2><p>电极脱落动态数字阈值和 VDAC 按上传配置的峰值计算，不是逐点实时校准。SR、模拟换算系数必须与实板一致；VDAC 未标定时不能推断真实门槛电流。检测提示与故障动作应分别配置和检查。</p><p>“板载硬件”提供电量、充电状态、指示灯、按钮和 BMI270 读写；初始化 IMU 后可查看曲线。电量为估算，灯读回为请求状态，均不能代替实物测量。</p></section>
+<section class="panel"><h2>停止、断线与数据</h2><p>停止保留通道配置；END 关闭芯片并取消上传确认；芯片复位是另一项明确操作。网页失联由固件心跳与截止机制处理，通信超时或关闭标签不等于收到已停止确认。</p><p>原始寄存器与脚本会绕过部分受管配置流程，只用于理解芯片后操作的无人体台架。设置合法不代表电路在该电流、电压和时长下可用。</p><p>导入不授予输出许可。配置与日志导出到本地，不自动上传到服务器。请勿把个人配置、日志或凭据提交到公开仓库；托管服务仍接收正常网页访问请求。</p></section>
+</main></body></html>
