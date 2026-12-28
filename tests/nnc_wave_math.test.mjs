@@ -7,6 +7,19 @@ import {schema} from '../schema.mjs';
 import {defaults} from '../model.mjs';
 import {timing,convertPhysical,generateFeatures,featureFields,previewRecords,carrierSegments,resample,drawSegment,editorShape,roundEven} from '../wave-math.mjs';
 const base=defaults(schema.wave);
+test('discharge rejection and empirical timings do not rewrite the requested period',async()=>{
+ const {describeTiming}=await import('../wave-math.mjs');
+ const {upload}=await import('../model.mjs');
+ const bad={...base,dischargePositive:1,dischargeTicks:0};
+ assert.throws(()=>timing(bad,2,2e6,0),/0x80/);
+ for(const ch of [1,2])assert.throws(()=>upload(ch,bad,[0,1]),/0x80/);
+ for(const [pos,neg,n,extra] of [[1,0,7,7],[0,1,0,64],[0,1,7,71],[1,1,0,128],[1,1,7,142]]){
+  const c={...base,dischargePositive:pos,dischargeNegative:neg,dischargeTicks:n};
+  const t=timing(c,2,2e6,0);
+  assert.ok(describeTiming(c,t,2e6,0).includes('增加约 '+extra+' ticks'));
+  assert.equal(t.period_us,timing(base,2,2e6,0).period_us);
+ }
+});
 function params(name){return Object.fromEntries(featureFields[name].map(([k,,v,u])=>[k,v*(u==='mA'?1000:1)]));}
 const request={time_mode:'phase',positive_us:200,negative_us:200,rest_us:10,phase_us:0,repetition_mode:'frequency',repetition:100,amplitude_ua:[1000]};
 test('physical pulse generates nominal 1mA / 200us / 100Hz without changing inputs',()=>{
@@ -28,7 +41,7 @@ test('AM time/reference flags, bounded carrier detail, discharge reference',()=>
  assert.ok(carrierSegments(p.records,0,p.records[0].end_us,p.timing.alternating_us,0).length>0);
  assert.throws(()=>carrierSegments(p.records,0,p.timing.positive_us,.1,0),/载波过密/);
  assert.throws(()=>carrierSegments(p.records,0,100,10,5),/交变间隔/);
- assert.equal(timing({...base,dischargePositive:1},2,2e6,0).reference_only,true);
+ assert.equal(timing({...base,dischargePositive:1,dischargeTicks:1},2,2e6,0).reference_only,true);
 });
 test('preview is chronological with rest/silent, addresses, shift and gain',()=>{
  const c={...base,positiveTicks:2,negativeTicks:4,restTicks:6,silentTicks:8,positiveShift:1,negativeOffset:1,gain:2};

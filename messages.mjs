@@ -1,5 +1,11 @@
 // Presentation only. Keep firmware responses and transport errors unchanged in logs.
 const errors = [
+ [/Initialization exceeds 3500ms budget/, '初始化等待参数过大，无法在本板有界配置窗口内完成；请降低SPI读等待、上电等待或复位脉宽后重试。本次未初始化。'],
+ [/Invalid calibration|Calibration unavailable|factory calibration/i, '此通道没有可用的出厂系数，严格模式拒绝配置。可核对 CALINFO，或明确选择兼容回退；回退不代表已校准。'],
+ [/Calibrated peak/, '系数目标须为1000–100000整数µA且不超过配置上限；正负移位/偏移须为0。'],
+ [/DC requires lead-off disabled/, '单点连续模式要求关闭芯片电极脱落检测。请停止后到检测页明确设置通道掩码0并写入；页面不会自动替你关闭。'],
+ [/DC requires one nonzero sample/, '单点连续模式需要1个非零样点、仅正相或仅负相、Source B开启，且无静默、死区、放电或AM。请使用“填入单点草稿”并重新上传。'],
+ [/Fixed wired board/, '本整机引脚固定，不能通过PINSET改线；请用PININFO核对EN14、BOOST22等实际接线。'],
  [/Duration exceeds mode limit/, '运行时长超过当前模式上限：纯固定电流最长 600000 ms，普通波形或混合运行最长 30000 ms。请缩短时长或核对本次启动通道的类型。'],
  [/Call begin\(\) first/, '芯片尚未初始化。请到“初始化与校验”初始化后，再配置波形。'],
  [/Stop output before reconfiguration/, '芯片正在输出，不能重新配置。请先停止对应输出，再写入配置；此错误不会自动关闭芯片。'],
@@ -51,5 +57,5 @@ export function userError(error){
  return `操作未完成。请查看通信记录中的原始错误并读取设备状态；本提示不表示输出已停止。\n技术信息：${raw}`;
 }
 export function eventReason(reason){
- return ({host_end:'已收到停止并关闭请求（END）',duration_elapsed:'设定运行时长已到',host_stop:'已收到停止请求',watchdog:'通信心跳中断',heartbeat_timeout:'通信心跳超时',raw_stop:'停止 RAW 会话',stop_failed:'普通停止失败，已执行完整关断',start_failed:'启动失败，已执行完整关断',protection_stop_failed:'保护停止未完成，已执行完整关断',status_read_failed:'无法读取芯片状态，已执行完整关断',release:'已关闭并释放控制权',output_disarmed:'已撤销输出许可',hardware_reset:'已请求硬件复位',transport_lost:'通信连接丢失',usb_disconnect:'USB 连接断开',ble_disconnect:'蓝牙连接断开',invalid_frame:'通信帧无效',raw_timeout:'RAW 会话时长已到',lead_off:'电极脱落',low_voltage:'低压',low_voltage_and_lead_off:'低压及电极脱落'})[reason]??`固件事件 ${reason}（具体原因请查通信记录）`;
+ return ({host_end:'已收到停止并关闭请求（END）',duration_elapsed:'设定运行时长已到',host_stop:'已收到停止请求',watchdog:'通信心跳中断',heartbeat_timeout:'通信心跳超时',raw_stop:'停止 RAW 会话',stop_failed:'普通停止失败，已执行完整关断',start_failed:'启动失败，已执行完整关断',protection_stop_failed:'保护停止未完成，已执行完整关断',lead_clear_failed:'脱落中断复位失败，已关闭设备',status_read_failed:'无法读取芯片状态，已执行完整关断',release:'已关闭并释放控制权',output_disarmed:'已撤销输出许可',hardware_reset:'已请求硬件复位',transport_lost:'通信连接丢失',usb_disconnect:'USB 连接断开',ble_disconnect:'蓝牙连接断开',invalid_frame:'通信帧无效',raw_timeout:'RAW 会话时长已到',lead_off:'电极脱落',low_voltage:'低压',low_voltage_and_lead_off:'低压及电极脱落'})[reason]??`固件事件 ${reason}（具体原因请查通信记录）`;
 }

@@ -197,7 +197,7 @@ export const schema = {
     ],
     [
       "threshold",
-      "共享数字阈值",
+      "高阈值 G31/G32",
       240,
       0,
       4095
@@ -232,7 +232,7 @@ export const schema = {
     ],
     [
       "mode",
-      "检测模式 0双/1高/2低",
+      "检测模式",
       1,
       0,
       2
@@ -250,6 +250,13 @@ export const schema = {
       1,
       0,
       1
+    ],
+    [
+      "low",
+      "低阈值 G33/G34（实验）",
+      16,
+      0,
+      4095
     ]
   ],
   "registers": [
@@ -397,7 +404,7 @@ export const schema = {
     {
       "bank": 0,
       "address": 49,
-      "name": "脱落阈值低8位",
+      "name": "脱落高阈值低8位",
       "fields": [
         [
           "值",
@@ -412,7 +419,7 @@ export const schema = {
     {
       "bank": 0,
       "address": 50,
-      "name": "脱落阈值高4位",
+      "name": "脱落高阈值高4位",
       "fields": [
         [
           "高4位",
@@ -423,6 +430,22 @@ export const schema = {
       ],
       "note": "",
       "experimental": false
+    },
+    {
+      "bank": 0,
+      "address": 51,
+      "name": "脱落低阈值低字节",
+      "fields": [["值",0,8,255]],
+      "note": "仅适用于支持独立低阈值的固件。",
+      "experimental": true
+    },
+    {
+      "bank": 0,
+      "address": 52,
+      "name": "脱落低阈值高字节",
+      "fields": [["值",0,8,255]],
+      "note": "位宽和判定方式待确认，不能按高阈值换算电流。",
+      "experimental": true
     },
     {
       "bank": 0,
@@ -1219,10 +1242,10 @@ export const schema = {
           "地址",
           0,
           8,
-          128
+          127
         ]
       ],
-      "note": "",
+      "note": "样点地址0–127；128为点数，不是有效地址。",
       "experimental": false
     },
     {
@@ -1234,10 +1257,10 @@ export const schema = {
           "地址",
           0,
           8,
-          128
+          127
         ]
       ],
-      "note": "",
+      "note": "样点地址0–127；128为点数，不是有效地址。",
       "experimental": false
     },
     {
@@ -1747,10 +1770,10 @@ export const schema = {
           "地址",
           0,
           8,
-          128
+          127
         ]
       ],
-      "note": "",
+      "note": "样点地址0–127；128为点数，不是有效地址。",
       "experimental": false
     },
     {
@@ -1762,10 +1785,10 @@ export const schema = {
           "地址",
           0,
           8,
-          128
+          127
         ]
       ],
-      "note": "",
+      "note": "样点地址0–127；128为点数，不是有效地址。",
       "experimental": false
     },
     {
@@ -3251,7 +3274,7 @@ export const schema = {
         1,
         1,
         1,
-        128,
+        127,
         2
       ],
       "expect": null
@@ -4420,7 +4443,7 @@ export const schema = {
         2,
         1,
         1,
-        128,
+        127,
         2
       ],
       "expect": null
@@ -4444,7 +4467,7 @@ export const schema = {
         2,
         2,
         2,
-        0,
+        1,
         1,
         1
       ],

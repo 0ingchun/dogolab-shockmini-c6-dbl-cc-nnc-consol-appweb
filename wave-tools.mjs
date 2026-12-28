@@ -1,7 +1,8 @@
+import {chooseClock} from './clock-planner.mjs';
 // Local draft tools only. No transport import and no implicit device commands.
-import {userError} from './messages.mjs?v=20261203-continuous-1';
-import {validateWave,rawSampleLimit} from './model.mjs?v=20261203-messages-1';
-import {integer,number,roundEven,fmt,formatTime,timing,describeTiming,toTicks,convertPhysical,generateFeatures,featureFields,featureNotes,resample,drawSegment,editorShape,previewRecords,carrierSegments,amAssumption} from './wave-math.mjs?v=20261203-messages-1';
+import {userError} from './messages.mjs?v=20261210-demo17-1';
+import {validateWave,rawSampleLimit} from './model.mjs?v=20261210-demo17-1';
+import {integer,number,roundEven,fmt,formatTime,timing,describeTiming,toTicks,convertPhysical,generateFeatures,featureFields,featureNotes,resample,drawSegment,editorShape,previewRecords,carrierSegments,amAssumption} from './wave-math.mjs?v=20261210-demo17-1';
 
 const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e;};
 function button(text,fn,id){const b=el('button',text);b.type='button';b.onclick=fn;if(id)b.id=id;return b;}
@@ -22,7 +23,7 @@ function dialog(title,api){
  const guard=fn=>()=>{try{error.textContent='';return fn();}catch(e){error.textContent=userError(e);}};
  return {d,body,error,guard};
 }
-function snapshot(api){return JSON.stringify({wave:api.get(),clock:api.clock()});}
+function snapshot(api){return JSON.stringify({wave:api.get(),clock:api.clock(),peer:api.peer?.()});}
 function checkSnapshot(api,original){if(snapshot(api)!==original)throw Error('主窗口波形或时钟已改变，请重新打开，避免旧草稿覆盖新设置');}
 
 // True time-coordinate display, but nominal current; NOT an instrument capture.
@@ -56,8 +57,8 @@ function timeline(parent,getModel){
   detail.textContent=describe(records[selected]);notice.textContent=(c.alternating?amAssumption:'圆点=样点起始；阶梯=保持值；横轴为周期内相对时间，死区/静默为0。')+(warning?' '+warning:'');
  }
  function refresh(){try{
-  const m=getModel();if(!m){clear('请先点击“生成预览 / 查看量化误差”');return;}const p=previewRecords(m.config,m.samples,m.source,m.divider);model={...m,...p};records=p.records;selected=Math.min(selected,records.length-1);
-  summary.textContent=describeTiming(model.config,p.timing,m.source,m.divider,m.duration);
+  const m=getModel();if(!m){clear('请先点击“生成预览 / 查看量化误差”');return;}const normalized=m.current&&m.current.mode!=='raw';const p=previewRecords(normalized?{...m.config,gain:1,maxCurrentMicroamps:100000}:m.config,m.samples,m.source,m.divider);if(normalized){const scale=m.current.target_ua/Math.max(...m.samples)/25.5;for(const row of p.records)row.current_ua*=scale;}model={...m,...p};records=p.records;selected=Math.min(selected,records.length-1);
+  summary.textContent=(normalized?'形状目标预览，尚未按本芯片系数换算；不是实测。\n':'')+describeTiming(model.config,p.timing,m.source,m.divider,m.duration);
   table.replaceChildren();const header=el('tr');for(const s of ['半周','数组索引','原码','有效码','标称 µA','起始 µs','保持 µs','定位'])header.append(el('th',s));const thead=el('thead');thead.append(header);table.append(thead);const tbody=el('tbody');
   records.forEach((r,i)=>{const row=el('tr');for(const v of [m.config.alternating?'包络':r.phase==='positive'?'正':'负',r.address,r.code,r.effective,fmt(r.current_ua),fmt(r.start_us),fmt(r.end_us-r.start_us)])row.append(el('td',String(v)));const cell=el('td');cell.append(button('展开',()=>locate(i)));row.append(cell);row.addEventListener('dblclick',()=>locate(i));tbody.append(row);});table.append(tbody);draw();
  }catch(e){clear(`预览不可用：${userError(e)}`);}}
@@ -68,9 +69,10 @@ function timeline(parent,getModel){
 function openEditor(api){
  const original=snapshot(api),w=api.get(),c=w.config,asymmetric=!!c.asymmetric;
  let data=asymmetric?(w.samples.length===128?[...w.samples]:[...resample(w.samples,64),...resample(w.samples,64)]):resample(w.samples,128),history=[],selected=0,last=null;
- const limits=[rawSampleLimit(c,0),rawSampleLimit(c,64)];
+ const normalized=w.current&&w.current.mode!=='raw',validation=normalized?{...c,gain:1,maxCurrentMicroamps:100000}:c;
+ const limits=normalized?[255,255]:[rawSampleLimit(c,0),rawSampleLimit(c,64)];
  const {d,body,guard}=dialog(`CH${api.ch} 自定义波形编辑器`,api);
- body.append(el('p','按住鼠标或触控笔绘制；跨点自动插值，触及虚线上限后不能继续向上画。上限包含当前倍率、移位、偏移和标称电流设置；原始码值不是实测电流，应用不发送。'));
+ body.append(el('p',(normalized?'当前为系数模式，绘图是0–255形状；目标在上传时换算。':'')+'按住鼠标或触控笔绘制；跨点自动插值，触及虚线上限后不能继续向上画。上限包含当前倍率、移位、偏移和标称电流设置；原始码值不是实测电流，应用不发送。'));
  const bar=el('div',null,'actions'),phase=select(bar,'编辑范围',asymmetric?[['0','正半周（前64点）'],['1','负半周（后64点）']]:[['0','整组样点']],'0'),count=input(bar,'点数',asymmetric?64:data.length,1,128),peak=input(bar,'目标峰值码',Math.max(...data),0,255);
  const start=()=>asymmetric?Number(phase.value)*64:0,current=()=>asymmetric?data.slice(start(),start()+64):[...data];
  const limit=(offset=start())=>limits[asymmetric&&offset>=64?1:0];
@@ -86,7 +88,7 @@ function openEditor(api){
  if(asymmetric)shapes.append(button('本段复制到另一半周',guard(()=>{const target=start()?0:64,part=bounded(current(),target);remember();data.splice(target,64,...part);render();})));
  const svg=svgElement('svg',{viewBox:'0 0 900 300',class:'draw-editor',role:'img','aria-label':'拖动绘制原始样点，可用下方索引和值准确编辑'}),pointBar=el('div',null,'actions'),index=input(pointBar,'本段样点索引',0,0,127),value=input(pointBar,'码值',0,0,255),status=el('p'),time=el('pre',null,'tool-report');
  pointBar.append(button('选中 / 读取',guard(()=>{selected=integer(index.value,0,current().length-1,'样点索引');render();})),button('设置该点',guard(()=>{const i=integer(index.value,0,current().length-1,'样点索引'),v=integer(value.value,0,255,'码值'),part=current();part[i]=v;selected=i;replace(part);})));body.append(bar,shapes,svg,pointBar,status,time);
- const apply=button('应用到采样数组（不发送）',guard(()=>{checkSnapshot(api,original);validateWave(c,data);api.apply(c,data);d.close();}),`editor-apply-${api.ch}`);body.append(apply);
+ const apply=button('应用到采样数组（不发送）',guard(()=>{checkSnapshot(api,original);validateWave(validation,data);api.apply(c,data);d.close();}),`editor-apply-${api.ch}`);body.append(apply);
  function render(){const part=current();svg.replaceChildren();for(const v of [0,64,128,192,255]){const y=255-v/255*230;svg.append(svgElement('path',{d:`M50 ${y}H875`,stroke:'#29404c'}));svgText(svg,5,y+4,String(v));}
   const max=limit(),boundary=255-Math.max(0,max)/255*230;
   if(max<255)svg.append(svgElement('rect',{x:50,y:25,width:825,height:boundary-25,fill:'#ef667d','fill-opacity':.13}));
@@ -96,7 +98,7 @@ function openEditor(api){
   points.forEach(([x,y],i)=>svg.append(svgElement('circle',{cx:x,cy:y,r:i===selected?5:2,fill:color,stroke:i===selected?'white':color})));svgText(svg,50,285,'0');svgText(svg,845,285,String(part.length-1));
   count.value=part.length;index.value=selected;index.max=part.length-1;value.value=part[selected];undo.disabled=!history.length;status.textContent=`当前段 ${part.length} 点；峰值码 ${Math.max(...part)}；选中 [${selected}]=${part[selected]}；草稿未应用`;
   value.max=peak.max=Math.max(0,max);status.textContent+=`；可绘制范围 ${max<0?'无':'0–'+max}${clipped?'；本次编辑已限制在允许边界':''}`;
-  try{validateWave(c,data);apply.disabled=false;}catch(e){apply.disabled=true;status.textContent+=`；草稿需修正：${userError(e)}`;}
+  try{validateWave(validation,data);apply.disabled=false;}catch(e){apply.disabled=true;status.textContent+=`；草稿需修正：${userError(e)}`;}
   try{const clock=api.clock();time.textContent=describeTiming(c,timing(c,data.length,clock.source,clock.divider),clock.source,clock.divider,api.duration());}catch(e){time.textContent=userError(e);}
  }
  function point(e){const p=new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.getScreenCTM().inverse());return [roundEven(Math.max(0,Math.min(1,(p.x-50)/825))*(current().length-1)),roundEven(Math.max(0,Math.min(1,(255-p.y)/230))*255)];}
@@ -112,9 +114,10 @@ function openPhysical(api,generate){
  body.append(el('p',generate?'替换当前通道形状、点数、模式和时序；右移/偏移归零、放电关闭。保留系统时钟、电流上限和单次输出时长。':'保留形状、点数和模式；半周总时长包含零样点，不一定等于非零脉宽。不缩放幅值时保留倍率、右移和偏移。'));
  body.append(el('p',`仅按网页当前设置计算（不是设备读回）：源时钟 ${source} Hz ÷ ${2**divider} 换算；峰值为标称电流，并非实测。`));
  const controls=el('div',null,'actions'),fields=el('div',null,'physical-fields'),note=el('p'),report=el('pre',null,'tool-report'),buttons=el('div',null,'actions');body.append(controls,note,fields,report,buttons);
- let candidate=null,readRequest,kind;const apply=button('应用到当前通道（不发送）',guard(()=>{checkSnapshot(api,original);if(!candidate)throw Error('请先点击本窗口的计算按钮生成预览，核对目标值与芯片可表示值后再应用到网页');api.apply(candidate.config,candidate.samples);d.close();}),`physical-apply-${api.ch}`);
+ let candidate=null,readRequest,kind;const apply=button('应用到当前通道（不发送）',guard(()=>{checkSnapshot(api,original);if(!candidate)throw Error('请先点击本窗口的计算按钮生成预览，核对目标值与芯片可表示值后再应用到网页');api.apply(candidate.config,candidate.samples,candidate.current);api.applyClock?.(candidate);d.close();}),`physical-apply-${api.ch}`);
  apply.disabled=true;
- const chart=timeline(body,()=>candidate?{...candidate,...clock,duration:api.duration()}:null);
+ const chart=timeline(body,()=>candidate?{...clock,...candidate,duration:api.duration()}:null);
+ const auto=check(controls,'自动选择可表示目标时间的共享分频',true);
  function invalidate(){candidate=null;apply.disabled=true;report.textContent='参数已改变，旧预览不再适用。请重新计算预览，检查目标值与芯片可表示值的差别；尚未修改主窗口，也未发送给设备。';chart.clear(generate?'请先点击“生成预览 / 查看量化误差”':'请先点击“计算 / 查看量化误差”');}
  for(const root of [fields,controls]){root.addEventListener('input',invalidate);root.addEventListener('change',invalidate);}
  if(generate){
@@ -130,7 +133,7 @@ function openPhysical(api,generate){
   for(const [key,label,v]of [['positive','正半周时间',t.positive_us],['negative','负半周时间',t.negative_us],['rest','死区',t.rest_us],['phase','同步相位延时',t.phase_us],['repetition','静默 / 周期 / 频率',t.silent_us],['alternating','AM交变周期',t.alternating_us],['alternating_silent','AM交变间隔',t.alternating_silent_us]]){
    map[key]=quantity(fields,key,label,v,'µs');if((['positive','negative'].includes(key)&&!c[key+'Enabled'])||(key.startsWith('alternating')&&!c.alternating))map[key].disable(true);
   }
-  const peaks=[];for(let i=0;i<(c.asymmetric?2:1);i++){const part=c.asymmetric?w.samples.slice(i*64,(i+1)*64):w.samples,p=i?'negative':c.positiveEnabled?'positive':'negative',peak=Math.max(...part.map(v=>((v>>c[p+'Shift'])+c[p+'Offset'])*c.gain*25.5));peaks.push(quantity(fields,`peak${i}`,c.asymmetric?(i?'负':'正')+'半周峰值':'共用峰值',peak,'µA'));}
+  const peaks=[];for(let i=0;i<(c.asymmetric?2:1);i++){const part=c.asymmetric?w.samples.slice(i*64,(i+1)*64):w.samples,p=i?'negative':c.positiveEnabled?'positive':'negative',peak=w.current&&w.current.mode!=='raw'?Math.max(...part)/Math.max(...w.samples)*w.current.target_ua:Math.max(...part.map(v=>((v>>c[p+'Shift'])+c[p+'Offset'])*c.gain*25.5));peaks.push(quantity(fields,`peak${i}`,c.asymmetric?(i?'负':'正')+'半周峰值':'共用峰值',peak,'µA'));}
   function amplitudeState(){peaks.forEach((q,i)=>q.disable(!scale.checked||(c.asymmetric&&!c[i?'negativeEnabled':'positiveEnabled'])));}scale.onchange=amplitudeState;amplitudeState();
   let oldMode=mode.value,oldRepetition=repetition.value;
   mode.onchange=()=>{for(const key of ['positive','negative'])if(map[key].input.value!==''){const v=Number(map[key].input.value);if(Number.isFinite(v))map[key].input.value=fmt(mode.value==='point'?v/t.points:v*t.points);}oldMode=mode.value;};
@@ -143,7 +146,8 @@ function openPhysical(api,generate){
   readRequest=()=>{const req={time_mode:mode.value,repetition_mode:repetition.value,repetition:map.repetition.get()};for(const key of ['positive','negative','rest','phase','alternating','alternating_silent'])req[key+'_us']=map[key].input.disabled?0:map[key].get();if(scale.checked)req.amplitude_ua=peaks.map(q=>q.input.disabled?0:q.get());return req;};
  }
  buttons.append(button(generate?'生成预览 / 查看量化误差':'计算 / 查看量化误差',guard(()=>{
-  invalidate();checkSnapshot(api,original);const req=readRequest();candidate=generate?generateFeatures(w.config,source,divider,kind.value,req):convertPhysical(w.config,w.samples,source,divider,req);
+  invalidate();checkSnapshot(api,original);const req=readRequest();req.normalized_current=!!w.current&&w.current.mode!=='raw';candidate=chooseClock(d=>generate?generateFeatures(w.config,source,d,kind.value,req):convertPhysical(w.config,w.samples,source,d,req),source,divider,auto.checked,api.peer?.()?.config??null);
+  if(req.normalized_current){const target=generate?Math.max(req.peak??0,req.positive_peak??0,req.negative_peak??0):req.amplitude_ua?Math.max(...req.amplitude_ua):w.current.target_ua;candidate.current={...w.current,target_ua:target};if(!Number.isInteger(target)||target<1000||target>100000)throw Error('系数模式目标须为1000–100000整数µA');}
   report.textContent=candidate.report+`\n\n预览包含 ${candidate.samples.length} 个样点。下一步点“应用到当前通道”只更新网页；再点主窗口的“上传”才写入设备，仍需手动启动。`;apply.disabled=false;chart.refresh();
  }),`physical-calculate-${api.ch}`),apply);invalidate();
 }

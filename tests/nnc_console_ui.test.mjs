@@ -1,3 +1,5 @@
+import * as currentModel from '../current-model.mjs';
+import {preparation} from '../clock-planner.mjs';
 // Execute the actual UI handlers with a minimal DOM and fake client. No hardware.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -38,8 +40,8 @@ async function setup(){
   end(){return this.request('END');}
  }
  get('reg-select').value='0';get('duration').value='500';get('divider').value='0';get('us').value='100';
- for(const ch of [1,2])get(`samples-${ch}`).value='0, 0';
- const context=vm.createContext({schema,...model,...leadModel,...fixedModel,...channelModel,...messages,Client,Usb:class{},Ble:class{},document,attachWaveTools:()=>({refresh(){}}),attachBoardPanel:()=>({render(){},reset(){}}),
+ for(const ch of [1,2]){get(`samples-${ch}`).value='0, 0';get(`current-mode-${ch}`).value='raw';get(`current-target-${ch}`).value='5000';}
+ const context=vm.createContext({schema,preparation,...currentModel,attachExtended:()=>({render(){}}),...model,...leadModel,...fixedModel,...channelModel,...messages,Client,Usb:class{},Ble:class{},document,attachWaveTools:()=>({refresh(){}}),attachBoardPanel:()=>({render(){},reset(){}}),
   Option:class{constructor(text,value){this.text=text;this.value=value;}},window:{addEventListener(){}},navigator:{},isSecureContext:true,
   confirm:()=>true,performance,setTimeout,clearInterval,Blob,URL});
  const source=await readFile(new URL('../app.mjs',import.meta.url),'utf8');
@@ -243,8 +245,8 @@ test('mixed dynamic thresholds use fixed actual samples, not hidden ordinary dra
  get('preset-2').value='custom';get('samples-2').value='0, 20';
  await get('upload-1').click();await get('upload-2').click();field('lead-fields','mask').value='3';get('lead-dynamic').checked=true;
  client.commands=[];await starts[2].click();assert.deepEqual(client.commands.map(c=>c[0]),['INFO','LEAD','ARM','RUN']);
- // 994.5uA nominal * 1ohm / 5mV reference * 164 = floor(32.6196).
- assert.equal(client.commands[1][2],32);
+ // Default shared min: CH2 = 510 µA, floor(0.510 × 32) = 16.
+ assert.equal(client.commands[1][2],16);
 });
 
 test('fixed readback mismatch and END during upload never mark configuration ready',async()=>{
@@ -307,11 +309,11 @@ test('asymmetric uses two select choices and preserves numeric protocol/import s
 async function dynamicSetup(){const t=await setup();for(const [ch,code]of [[1,196],[2,98]]){t.get(`samples-${ch}`).value=`0, ${code}`;await t.get(`upload-${ch}`).click();}t.field('lead-fields','mask').value='3';t.get('lead-dynamic').checked=true;t.client.commands=[];return t;}
 test('dynamic start writes LEAD before ARM/START using uploaded selected-channel snapshot',async()=>{
  const {get,starts,client}=await dynamicSetup();await starts[1].click();
- assert.deepEqual(client.commands.map(x=>x[0]),['LEAD','ARM','START']);assert.equal(client.commands[0][1],2);assert.equal(client.commands[0][2],80);assert.match(get('lead-confirmed').textContent,/数字阈值 80/);
+ assert.deepEqual(client.commands.map(x=>x[0]),['LEAD','ARM','START']);assert.equal(client.commands[0][1],2);assert.equal(client.commands[0][2],79);assert.match(get('lead-confirmed').textContent,/数字阈值 79/);
 });
 test('both dual start modes share threshold and calculate independent VDACs',async()=>{
  const {get,starts,client}=await dynamicSetup();get('lead-track_vdac').checked=true;get('lead-sr2').value='33';get('lead-lsb1').value=get('lead-lsb2').value='1';
- for(const index of [2,3]){client.commands=[];await starts[index].click();const c=client.commands[0];assert.equal(c[0],'LEAD');assert.equal(c[1],3);assert.equal(c[2],160);assert.equal(c[5],18);assert.equal(c[6],297);assert.equal(client.commands.at(-1)[1],index+1);}
+ for(const index of [2,3]){client.commands=[];await starts[index].click();const c=client.commands[0];assert.equal(c[0],'LEAD');assert.equal(c[1],3);assert.equal(c[2],79);assert.equal(c[5],18);assert.equal(c[6],297);assert.equal(client.commands.at(-1)[1],index+1);}
 });
 test('missing calibration and mismatched draft fail before any device command, no END',async()=>{
  const {get,starts,client}=await dynamicSetup();get('lead-track_vdac').checked=true;await starts[1].click();assert.deepEqual(client.commands,[]);assert.match(get('message').textContent,/每码电压/);
@@ -336,4 +338,35 @@ test('system import updates all settings atomically without commands or wave/per
  const importFile=async data=>{get('system-file').files=[{size:1000,text:async()=>JSON.stringify(data)}];await get('system-file').onchange({target:get('system-file')});};
  await importFile(config);assert.deepEqual(client.commands,[]);assert.equal(get('lead-sr2').value,33);assert.equal(field('lvd-fields','code').value,3);assert.equal(field('irq-fields','ch').value,2);assert.equal(get('samples-2').value,before);assert.equal(get('permit').checked,true);
  config.lead_settings.sr2=0;config.clock.divider=7;await importFile(config);assert.equal(get('divider').value,1);assert.equal(get('lead-sr2').value,33);assert.deepEqual(client.commands,[]);
+});
+
+test('board-14 shows live lead codes, shared ambiguity, recovery and legacy fallback',async()=>{
+ const {client,context,get}=await setup();
+ client.hello={lead_live:1};
+ const live={active:1,stop:0,auto:1,mask:1,channels:[1,0],trips:1,last_mask:1,last_ms:1200};
+ const update=()=>context.event({event:'lead_live',lead_live:live});
+ update();assert.match(get('live-policy').textContent,/仅报警/);
+ assert.equal(get('live-ch1').textContent,'脱落报警');assert.equal(get('live-ch2').textContent,'未检测');
+ live.active=0;live.channels=[2,0];update();
+ assert.match(get('live-ch1').textContent,/未报脱落/);
+ assert.match(get('live-history').textContent,/1 次.*CH1/);
+ live.channels=[3,3];live.active=1;update();
+ assert.match(get('live-ch2').textContent,/未定/);
+ live.stop=1;update();assert.match(get('live-policy').textContent,/脱落停机/);
+ client.hello={};update();assert.match(get('live-policy').textContent,/旧固件/);
+ assert.deepEqual(client.commands,[]);
+});
+
+test('board-14 stop is opt-in with a fresh readback, no implicit restart',async()=>{
+ const {client,get}=await setup();
+ client.hello={lead_live:1};
+ assert.equal(get('lead-stop').checked,false);
+ client.request=async(cmd,...args)=>{
+   client.commands.push([cmd,...args]);
+   return cmd==='STATUS'?{lead_live:{stop:1,channels:[0,0],trips:0}}:{};
+ };
+ get('lead-stop').checked=true;
+ await get('lead-policy-apply').click();
+ assert.deepEqual(client.commands,[['LEADSTOP',1],['STATUS']]);
+ assert.match(get('live-policy').textContent,/脱落停机/);
 });

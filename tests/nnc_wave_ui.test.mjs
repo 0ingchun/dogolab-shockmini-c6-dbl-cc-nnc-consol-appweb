@@ -1,3 +1,4 @@
+import {chooseClock} from '../clock-planner.mjs';
 // Actual wave-tools handlers in a minimal event/DOM model; no browser or hardware.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -27,7 +28,7 @@ function setup(initial={config:defaults(schema.wave),samples:[0,39]}){
  }
  const document=new Element('document');document.body=new Element('body');document.append(document.body);document.createElement=t=>new Element(t);document.createElementNS=(_,t)=>new Element(t);document.createTextNode=s=>{const t=new Element('#text');t.textContent=s;return t;};
  const Option=class extends Element{constructor(t,v){super('option');this.textContent=t;this.value=v;}};
- const context=vm.createContext({...math,userError,validateWave,rawSampleLimit,document,Option,DOMPoint:class{constructor(x,y){this.x=x;this.y=y;}matrixTransform(){return this;}}});
+ const context=vm.createContext({chooseClock,...math,userError,validateWave,rawSampleLimit,document,Option,DOMPoint:class{constructor(x,y){this.x=x;this.y=y;}matrixTransform(){return this;}}});
  vm.runInContext(source.replace(/^import .*;\r?\n/gm,'').replace('export function attachWaveTools','function attachWaveTools')+'\nglobalThis.attach=attachWaveTools;',context);
  const state={wave:structuredClone(initial),clock:{source:2e6,divider:0},applied:0,stops:0,messages:[]};
  const card=new Element('article');document.body.append(card);
@@ -39,7 +40,7 @@ function setup(initial={config:defaults(schema.wave),samples:[0,39]}){
 }
 test('sine error is actionable and never applies or stops; corrected preview stays local',()=>{
  const t=setup();t.state.clock.divider=7;t.byId('features-1').click();
- t.change(t.label('波形类型'),'正弦','change');t.byId('physical-calculate-1').click();
+ t.change(t.label('波形类型'),'正弦','change');const auto=all(t.dialog(),'input').find(x=>x.type==='checkbox'&&x.checked);auto.checked=false;t.byId('physical-calculate-1').click();
  assert.match(t.error(),/100 Hz.*61\.035/);assert.match(t.error(),/减少每半周点数/);
  assert.equal(t.byId('physical-apply-1').disabled,true);assert.equal(t.state.applied,0);assert.equal(t.state.stops,0);
  t.change(t.label('每半周样点数'),'64');t.byId('physical-calculate-1').click();

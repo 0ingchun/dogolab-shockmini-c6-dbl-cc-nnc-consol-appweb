@@ -1,13 +1,14 @@
+import {currentSettings,validateCurrentWave} from './current-model.mjs';
 import {schema} from './schema.mjs';
-import {defaults,validateWave} from './model.mjs?v=20261203-messages-1';
-import {fixedPlan,fixedPolarity} from './fixed-model.mjs?v=20261203-continuous-1';
+import {defaults,validateWave} from './model.mjs?v=20261210-demo17-1';
+import {fixedPlan,fixedPolarity} from './fixed-model.mjs?v=20261210-demo17-1';
 
 export function channelFileChecked(file){
  if(file?.schema!==1)throw Error('不是兼容的波形文件');
  if(file.kind==='nnc6521-fixed-current')return {schema:1,kind:file.kind,microamps:fixedPlan(file.microamps).ua,polarity:fixedPolarity(file.polarity)};
  if(file.kind!=='nnc6521-waveform')throw Error('不是兼容的波形文件');
- validateWave(file.config,file.samples);
- return {schema:1,kind:file.kind,config:{...file.config},samples:[...file.samples]};
+ validateCurrentWave(file.config,file.samples,file.current);
+ return {schema:1,kind:file.kind,config:{...file.config},samples:[...file.samples],...(file.current?{current:currentSettings(file.current)}:{})};
 }
 
 // Effective samples are also used by dynamic lead-off threshold calculations.

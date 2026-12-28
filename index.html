@@ -1,16 +1,22 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark light"><title>dogolab-shockmini-c6-dbl-cc-nnc-consol-appweb</title><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="wave-tools.css?v=20261202-wave-1"><link rel="stylesheet" href="imu-chart.css?v=20261202-imu-plot-1"><link rel="stylesheet" href="board-status.css?v=20261202-charge-1"></head>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark light"><title>dogolab-shockmini-c6-dbl-cc-nnc-consol-appweb</title><link rel="stylesheet" href="style.css?v=20261217-raw14"><link rel="stylesheet" href="wave-tools.css?v=20261202-wave-1"><link rel="stylesheet" href="imu-chart.css?v=20261202-imu-plot-1"><link rel="stylesheet" href="board-status.css?v=20261202-charge-1"></head>
 <body>
 <header><div><span class="eyebrow">DOGOLAB / HARDWARE TOOLS</span><h1>dogolab-shockmini-c6-dbl-cc-nnc-consol-appweb<span>NNC6521 双通道恒流工作台</span></h1><p>直接编辑芯片参数。USB 与 BLE 共用协议，无服务器、无郊狼强度映射。</p></div><div class="connection"><span id="state" role="status">未连接</span><button id="usb">USB 串口</button><button id="ble">蓝牙串口</button><button id="disconnect" disabled>断开</button></div></header>
 <main>
 <div id="support" class="notice"></div>
 <section class="panel summary"><div><span class="eyebrow">DEVICE / LIVE STATE</span><pre id="info">等待连接 NNC6521-C6-RAW。连接不会初始化或启动输出。</pre></div><div class="actions"><button id="refresh" data-device>读取状态</button><button id="reset" data-device>芯片复位</button><button id="end" class="danger" data-device>停止并关闭 END</button></div></section>
+<section class="panel lead-live" aria-label="实时负载检测">
+<div><span class="eyebrow">负载检测 · 实时</span><strong id="live-policy">等待连接</strong></div>
+<div><span>CH1</span><strong id="live-ch1">未检测</strong></div>
+<div><span>CH2</span><strong id="live-ch2">未检测</strong></div>
+<div><span>本次开机</span><strong id="live-history">暂无记录</strong></div>
+</section>
 <p id="message" role="status" aria-live="polite">默认零样点；配置、导入、预览均不会自动启动。</p>
 <nav aria-label="工作区"><button data-tab="wave" class="selected">波形与输出</button><button data-tab="detect">检测与中断</button><button data-tab="board">板载硬件</button><button data-tab="register">寄存器与脚本</button><button data-tab="session">初始化与校验</button></nav>
 <section id="wave" class="workspace">
 <div class="panel output"><div><h2>运行控制</h2><label class="check"><input id="permit" type="checkbox"> 已确认仅接假负载，允许本次连接的手动输出</label><small>操作顺序：连接 → 初始化 → 编辑并上传通道 → 确认输出许可 → 手动启动。停止保留配置；END 关闭芯片并使上传确认失效。失联由固件心跳超时关断；关闭页面或切到后台可能导致心跳中断。</small></div><div class="actions"><label>时长 ms<input id="duration" type="number" min="1" max="600000" value="500"></label><button data-start="1" data-device>启动 CH1</button><button data-start="2" data-device>启动 CH2</button><button data-start="3" data-device>双路同步</button><button data-start="4" data-device>双路独立</button></div></div>
 <div id="channels" class="channels"></div>
-<p class="notice">每路在波形预设列表选择零样点、双相脉冲或固定电流等，共用上传、启动与停止。上传不改变共享时钟；主动修改分频后，两路均需重新上传。固定电流统一操作需 RAW board-9 或更新固件。board-10 支持纯固定电流 1–600000 ms（10 分钟），运行中不重新启停；循环边界连续性未实测。普通/混合运行仍限 30000 ms，旧固件固定电流仍受单段长度和 30 秒限制。</p>
+<p class="notice">每路在波形预设列表选择零样点、双相脉冲或固定电流等，共用上传、启动与停止。默认按需准备初始化和共享时钟；修改分频后，两路均需重新上传。固定电流统一操作需 RAW board-9 或更新固件。board-10 支持纯固定电流 1–600000 ms（10 分钟），运行中不重新启停；循环边界连续性未实测。普通/混合运行仍限 30000 ms，旧固件固定电流仍受单段长度和 30 秒限制。</p>
 <section id="legacy-fixed" class="panel" aria-labelledby="legacy-title">
 <h2 id="legacy-title">独立固定电流 · 原模式（自动 /128）</h2>
 <p id="legacy-capability" role="status"></p>
@@ -25,7 +31,12 @@
 </section>
 </section>
 <section id="detect" class="workspace" hidden>
-<div class="panel"><h2>电极脱落检测</h2><p>数字阈值、VDAC 与延时均为芯片原始参数。SR 请按实装阻值填写；低电流/短脉冲检测效果仍需实测。</p><p>board-2 及更新 RAW 固件：普通运行检测到脱落或低压时停止两路输出、关闭 BOOST，保留初始化和波形；处理原因后清除对应中断，再手动启动。不自动恢复。停止失败、通信异常仍会完整关断；旧版固件保持原处理方式。</p><div id="lead-fields" class="fields"></div>
+<div class="panel"><h2>电极脱落检测</h2><p>数字阈值、VDAC 与延时均为芯片原始参数。SR 请按实装阻值填写；低电流/短脉冲检测效果仍需实测。</p><p>board-14 默认跟随限时运行的通道检测。报警时输出灯变红，复查未再报警后自动恢复。低压仍会停机。board-13 及更早版本沿用原逻辑。</p>
+<div class="actions"><label class="check"><input type="checkbox" id="lead-stop" disabled> 脱落时停止两路输出</label><button id="lead-policy-apply" disabled>应用停机设置</button></div>
+<p id="lead-policy-note">默认关闭。仅在初始化后、空闲时更改。主动开启后，脱落停机需要手动重新启动。</p>
+<p>手动写入检测配置后，以所选掩码为准，0 表示关闭检测。重新初始化恢复默认。未报警不代表确认接通。</p><div id="lead-fields" class="fields"></div>
+<p id="lead-capability" role="status"></p>
+<div class="actions"><button id="lead-read" data-device>读取阈值</button><span id="lead-readout" role="status"></span></div>
 <details open><summary>SR 阻值 / 门槛电流 / 动态阈值</summary>
 <div class="fields">
 <label>CH1 SR 预设<select id="lead-sr-preset-1"><option value="1">1 Ω</option><option value="33">33 Ω</option><option value="custom">自定义</option></select></label>
@@ -38,11 +49,12 @@
 <label>CH2 VDAC mV/码（待标定）<input id="lead-lsb2" type="number" step="any" placeholder="未标定留空"></label>
 <label>CH2 零码电压 mV<input id="lead-offset2" type="number" step="any" value="0"></label>
 </div>
-<div class="actions"><label class="check"><input id="lead-dynamic" type="checkbox"> 动态数字阈值（随波形峰值）</label><label>共享数字阈值来源<select id="lead-shared"><option value="max">max · 较大峰值</option><option value="min">min · 较小峰值</option><option value="ch1">CH1</option><option value="ch2">CH2</option></select></label></div>
+<div class="actions"><label class="check"><input id="lead-dynamic" type="checkbox"> 动态高阈值（随波形峰值）</label><label>共享高阈值来源<select id="lead-shared"><option value="max">max · 较大峰值</option><option value="min">min · 较小峰值</option><option value="ch1">CH1</option><option value="ch2">CH2</option></select></label></div>
 <div class="actions"><label class="check"><input id="lead-track_vdac" type="checkbox"> 同时动态调整 VDAC</label><label>模拟门槛 / 峰值 %<input id="lead-ratio" type="number" step="any" value="20"></label><button id="lead-settings-refresh">刷新阈值预览</button></div>
 <pre id="lead-preview" class="tool-report" aria-live="polite"></pre>
 <p>SR 仅记录实装阻值，不会切换硬件电阻。估算模拟门槛 µA = (零码 mV + VDAC码 × mV/码) × 1000 / (18 × SR Ω)。VDAC 未标定时不显示门槛电流。</p>
-<p>动态数字阈值 = 四舍五入(32 × 波形峰值 mA)；阈值 ÷ 32 只是参考电流，不是模拟脱落门槛。动态模式覆盖手填数字阈值，勾选动态 VDAC 才覆盖其码值。比例默认 20% 是未验证初值。</p>
+<p>动态高阈值 = 向下取整(32 × 峰值 mA)，默认取参与检测的较小峰值。低阈值只手填，不换算电流；仅低检测时请关闭动态高阈值。SR 是板上采样电阻，不是输出端的负载。</p>
+<p>低阈值的物理含义和检测方向仍待确认。小电流下曾出现 CH2 带载误报，寄存器校验通过并不代表脱落保护有效。</p>
 <p>改波形只预览；点击“写入检测配置”或普通运行按钮启动前写入，不在运行中逐点更新。启动前按本次通道与已上传波形计算；手工终端 / RAW 命令不注入动态设置。</p>
 <p id="lead-confirmed"></p>
 </details><div class="actions"><button id="lead-apply" data-device>写入检测配置</button><button data-command="CLEAR 1" data-device>清脱落中断</button></div>
@@ -54,7 +66,7 @@
 <div class="panel"><h2>电池与系统指示灯</h2><p id="board-support"></p><div class="actions"><button id="board-refresh">读取板载状态</button><label class="check"><input id="board-poll" type="checkbox"> 每秒刷新板载状态 / IMU</label></div><pre id="board-status" aria-live="polite">尚未读取板载状态</pre>
 <p>电池：GPIO0，分压 ×2；3.2–4.2 V 线性估算电量，未标定，非精确剩余容量。刷新不会启用刺激输出。</p>
 <div class="charge-card"><h3>充电指示 · TP4059</h3><p id="board-charge-state" class="charge-indicator charge-unknown" role="status">尚未读取充电指示</p><pre id="board-charge-levels">DET_CHARGE / DET_OK：未知</pre><p>随板载状态读取刷新。两路都未指示不能判断是否插入 USB；无电池时也可能闪烁，一秒一次的快照不能诊断这类状态。OK 指示不替代电量估算。</p></div>
-<p>RAW 固件指示灯：第一颗待机低亮白色、会话期间低亮青色；第二颗运行或允许 RAW 输出时低亮绿色，否则熄灭。此版本未移植完整设备的 App 工作色、脱落红色背景、低电量灯效。</p></div>
+<p>RAW 固件指示灯：第一颗待机低亮白色、会话期间低亮青色；第二颗在运行或允许 RAW 输出时低亮绿色，board-14 运行中脱落报警时变红，空闲时熄灭。此版本未移植完整设备的 App 工作色、脱落红色背景、低电量灯效。</p></div>
 <div class="panel"><h2>BMI270 · 加速度与角速度</h2><p>SDA4 / SCL5，自动探测 0x68 / 0x69。初始化会加载传感器配置，须先显式点击 END 关闭 NNC；不会替你自动 END。</p>
 <div class="actions"><button id="board-imu-init">初始化 IMU</button><button id="board-imu-read">读取三轴数据</button><button id="board-config-read">读取 IMU 配置</button></div>
 <div class="imu-dashboard"><div class="imu-chart-toolbar"><div><span class="eyebrow">MOTION / LIVE TELEMETRY</span><h3>三轴运动趋势</h3></div><div class="actions"><label>显示时间窗<select id="board-imu-window"><option value="30">最近 30 秒</option><option value="60">最近 60 秒</option></select></label><button id="board-imu-clear">清空曲线</button></div></div>
@@ -65,7 +77,7 @@
 <p>配置写入仅允许在停止、未 ARM、非 RAW 会话时进行。所列为芯片枚举；不支持的采样率与当前滤波/性能模式组合会被芯片拒绝或读回检查报错。这里只读写量程/采样率，不提供任意 IMU 寄存器写入。刷新周期不是采样率；默认不轮询，断线后需重新开启。</p></div>
 </section>
 <section id="register" class="workspace" hidden>
-<div class="panel"><h2>原始寄存器 · 84 项目录</h2><p>专家写入会使普通波形配置失效。原始会话不执行高层波形/电流检查；启用原始输出后仍保留会话截止与失联停机，但不代替已配置的故障监控。</p><div class="actions"><label>会话时长 ms<input id="raw-duration" type="number" min="100" max="30000" value="5000"></label><label class="check"><input id="raw-permit" type="checkbox"> 专家会话允许输出使能位</label><button id="raw-open" data-device>开启 RAW 会话</button></div><div class="fields"><label>寄存器<select id="reg-select"></select></label><label>原始字节（十进制或 0x）<input id="reg-value" value="0"></label></div><p id="reg-note"></p><div id="reg-fields" class="fields"></div><div class="actions"><button id="reg-read" data-device>读取</button><button id="reg-write" data-device>写入字节</button><button id="reg-mask" data-device>写入已列字段 MASK</button></div></div>
+<div class="panel"><h2>原始寄存器 · 86 项目录</h2><p>专家写入会使普通波形配置失效。原始会话不执行高层波形/电流检查；启用原始输出后仍保留会话截止与失联停机，但不代替已配置的故障监控。</p><div class="actions"><label>会话时长 ms<input id="raw-duration" type="number" min="100" max="30000" value="5000"></label><label class="check"><input id="raw-permit" type="checkbox"> 专家会话允许输出使能位</label><button id="raw-open" data-device>开启 RAW 会话</button></div><div class="fields"><label>寄存器<select id="reg-select"></select></label><label>原始字节（十进制或 0x）<input id="reg-value" value="0"></label></div><p id="reg-note"></p><div id="reg-fields" class="fields"></div><div class="actions"><button id="reg-read" data-device>读取</button><button id="reg-write" data-device>写入字节</button><button id="reg-mask" data-device>写入已列字段 MASK</button></div></div>
 <div class="panel"><h2>多步骤寄存器脚本</h2><label>参考模板<select id="recipe"></select></label><textarea id="script" rows="7" spellcheck="false"></textarea><p>支持 READ / WRITE / MASK / EXPECT / IRQ / WAIT，最多200条。必须先手动开启 RAW 会话；全部执行成功后自动 END；中途失败仅中止后续步骤，不自动 END，请读取状态并按需要明确停止。</p><button id="script-run" data-device>执行脚本</button></div>
 <div class="panel"><h2>工厂 OTP 原始值（只读）</h2><div class="actions"><label>通道<select id="otp-channel"><option value="1">CH1</option><option value="2">CH2</option></select></label><label>索引 0–24<input id="otp-index" type="number" min="0" max="24" value="0"></label><button id="otp-read" data-device>读取单点</button><button id="otp-all" data-device>读取25点</button></div><p>不会自动校准，不提供烧写或擦除。</p></div>
 </section>
@@ -75,5 +87,5 @@
 <div class="panel"><h2>无输出配置自检</h2><p>复用 Bringup 的204条配置/读回请求，覆盖两路波形、分频、增益、检测和中断。会覆盖当前配置；不包含 START、ARM、RAWARM、WRITE。</p><button id="selftest" data-device>执行配置自检</button><p>通过只证明命令与读回一致，不证明实际电流、波形或脱落检测正确。</p></div>
 </section>
 <section class="panel log-panel"><div class="log-head"><h2>通信记录</h2><div class="actions"><button id="log-save">导出 JSON</button><button id="log-clear">清空</button></div></div><pre id="log" aria-label="通信日志"></pre><form id="terminal"><label for="command">单条命令（不含请求 ID）</label><div class="actions"><input id="command" placeholder="例如 READ 0 0x31" autocomplete="off"><button data-device>发送</button></div></form></section>
-<footer>dogolab-shockmini-c6-dbl-cc-nnc-consol-appweb · Web 1.8.0 · 纯静态页面 · 数据仅留在浏览器和本地导出文件中 · 波形图为标称预览，不是仪器采样 <a href="help.html">使用说明</a></footer>
-</main><script type="module" src="app.mjs?v=20261203-continuous-1"></script></body></html>
+<footer>dogolab-shockmini-c6-dbl-cc-nnc-consol-appweb · Web 1.11.0 · 纯静态页面 · 数据仅留在浏览器和本地导出文件中 · 波形图为标称预览，不是仪器采样 <a href="help.html">使用说明</a></footer>
+</main><script type="module" src="app.mjs?v=20261217-raw14"></script></body></html>

@@ -1,4 +1,4 @@
-import {Lines,encode} from './model.mjs?v=20261203-messages-1';
+import {Lines,encode} from './model.mjs?v=20261210-demo17-1';
 export const UUID={service:'6e400001-b5a3-f393-e0a9-e50e24dcca9e',rx:'6e400002-b5a3-f393-e0a9-e50e24dcca9e',tx:'6e400003-b5a3-f393-e0a9-e50e24dcca9e'};
 export class Usb {
   async open(receive,lost){
@@ -34,7 +34,9 @@ export class Client {
       this.hello=hello;
       this.heartbeat=setInterval(()=>{
         if(this.connected&&!this.hbQueued){this.hbQueued=true;
-          this.request('HB').catch(e=>{if(e.message!=='连接已断开或操作已取消')this.fail(e);}).finally(()=>{this.hbQueued=false;});
+          this.request('HB').then(r=>{
+            if(this.connected&&this.hello?.lead_live===1&&r.lead_live)this.event({event:'lead_live',lead_live:r.lead_live});
+          }).catch(e=>{if(e.message!=='连接已断开或操作已取消')this.fail(e);}).finally(()=>{this.hbQueued=false;});
         }
       },350);
       return hello;
@@ -59,7 +61,8 @@ export class Client {
       if(command!=='HB')this.log('TX',line.trim());
       return await new Promise((resolve,reject)=>{
         const p={id,command,resolve,reject,written:false,response:null};
-        p.timer=setTimeout(()=>{if(this.pending===p)this.fail(Error(`${command} #${id} ${p.response?'写入完成':'应答'}超时（1500 ms）`));},1500);
+        const timeout=command==='BEGIN'?5000:1500;
+        p.timer=setTimeout(()=>{if(this.pending===p)this.fail(Error(`${command} #${id} ${p.response?'写入完成':'应答'}超时（${timeout} ms）`));},timeout);
         this.pending=p;
         // A notification can arrive BEFORE writeValueWithResponse resolves.
         // Keep the queue locked until BOTH the write and matching response finish.

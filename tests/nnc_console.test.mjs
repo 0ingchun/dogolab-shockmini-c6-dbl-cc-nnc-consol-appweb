@@ -4,7 +4,7 @@ import {schema} from '../schema.mjs';
 import {defaults,values,uint,encode,validateWave,rawSampleLimit,upload,script,Lines} from '../model.mjs';
 import {Client} from '../transport.mjs';
 test('catalogue and output-free selftest',()=>{
- assert.equal(schema.registers.length,84);assert.equal(new Set(schema.registers.map(r=>`${r.bank}:${r.address}`)).size,84);
+ assert.equal(schema.registers.length,86);assert.equal(new Set(schema.registers.map(r=>`${r.bank}:${r.address}`)).size,86);
  assert.equal(schema.selftest.length,204);
  for(const j of schema.selftest){assert(!['START','WRITE','MASK','ARM','RAWARM'].includes(j.command));encode(1,j.command,j.args);}
 });

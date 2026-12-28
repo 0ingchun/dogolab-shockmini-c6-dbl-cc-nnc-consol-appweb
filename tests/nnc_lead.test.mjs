@@ -5,6 +5,7 @@ import {existsSync,readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {schema} from '../schema.mjs';
 import {defaults} from '../model.mjs';
+import {leadArgs,leadWords} from '../lead-model.mjs';
 import {leadDefaults,settingsChecked,peakUA,thresholdUA,calculateLead,systemFields,systemSettingsChecked} from '../lead-model.mjs';
 const lead={...defaults(schema.lead),mask:3},wave=defaults(schema.wave),waves={1:{config:{...wave},samples:[0,196]},2:{config:{...wave},samples:[0,98]}};
 function system(){return {schema:1,kind:'nnc6521-system-settings',...Object.fromEntries(Object.entries(systemFields).map(([k,f])=>[k,defaults(f)])),duration_ms:500,lead_settings:{...leadDefaults}};}
@@ -13,6 +14,31 @@ test('system settings retain a ten-minute draft but reject larger durations',()=
  s.duration_ms=600001;assert.throws(()=>systemSettingsChecked(s),/1–600000/);
 });
 
+test('Manual 1.9 capability: preserve nine legacy arguments; never silently drop low detection',()=>{
+ const low={...lead,low:291,mode:2};
+ assert.equal(leadDefaults.shared,'min');
+ assert.equal(leadArgs(lead,{}).length,9);
+ assert.deepEqual(leadArgs(low,{lead_low:true}),[3,240,240,2,2,2,2,1,1,291]);
+ assert.throws(()=>leadArgs({...low,mode:0},{}),/低阈值/);
+ assert.throws(()=>leadArgs(low,{lead_low:1}),/低阈值/);
+ assert.equal(leadArgs({...low,mask:0},{}).length,9);
+ assert.throws(()=>leadArgs({...low,low:4096},{lead_low:true}),/4095/);
+ assert.throws(()=>calculateLead(low,{dynamic:true},waves),/仅低检测/);
+ const result=calculateLead({...low,mode:0},{dynamic:true},waves);
+ assert.equal(result.config.low,291);assert.equal(result.config.threshold,79);
+ assert.deepEqual(leadWords([160,0,35,1]),{high:160,low:291});
+ assert.deepEqual(leadWords([255,15]),{high:4095,low:null});
+ for(const b of [[1],[1,2,3],[0,256],[1,2,null,4]])assert.throws(()=>leadWords(b));
+});
+test('old low-only files use threshold; other old modes use 16, without mutating inputs',()=>{
+ for(const mode of [0,1,2]){
+  const file=system();file.lead.mode=mode;delete file.lead.low;file.lead_settings.shared='max';
+  const read=systemSettingsChecked(file);
+  assert.equal(read.lead.low,mode===2?240:16);
+  assert.equal(read.lead_settings.shared,'max');assert.ok(!('low' in file.lead));
+  read.lead.low=0;assert.equal(systemSettingsChecked(read).lead.low,0);
+ }
+});
 test('SR inverse resistance and unknown VDAC calibration',()=>{
  assert.equal(thresholdUA(2,1,null),null);assert.equal(thresholdUA(2,1,4.5),500);assert.equal(thresholdUA(2,33,4.5),500/33);assert.equal(thresholdUA(2,1,4.5,9),1000);
 });
@@ -21,8 +47,8 @@ test('manual mode preserves raw registers and inputs',()=>{
  assert.deepEqual(calculateLead(lead,{track_vdac:true},{1:waves[1],2:waves[2]}).config,lead);
 });
 test('dynamic shared threshold policies and start-channel masking',()=>{
- for(const [shared,threshold]of [['max',160],['min',80],['ch1',160],['ch2',80]]){const r=calculateLead(lead,{dynamic:true,shared},waves);assert.equal(r.config.threshold,threshold);assert.equal(r.config.vdac1,2);}
- const r=calculateLead(lead,{dynamic:true},waves,2);assert.equal(r.config.mask,2);assert.equal(r.config.threshold,80);assert.deepEqual(Object.keys(r.peaks),['2']);
+ for(const [shared,threshold]of [['max',159],['min',79],['ch1',159],['ch2',79]]){const r=calculateLead(lead,{dynamic:true,shared},waves);assert.equal(r.config.threshold,threshold);assert.equal(r.config.vdac1,2);}
+ const r=calculateLead(lead,{dynamic:true},waves,2);assert.equal(r.config.mask,2);assert.equal(r.config.threshold,79);assert.deepEqual(Object.keys(r.peaks),['2']);
 });
 test('dynamic VDAC uses each channel calibration and SR, retains untouched channel',()=>{
  const s={dynamic:true,track_vdac:true,sr1:1,sr2:33,lsb1:1,lsb2:1,ratio:20};

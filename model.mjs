@@ -14,8 +14,12 @@ export function encode(id,command,args=[]) {
   args.forEach(x=>{if(typeof x!=='number'||uint(x)!==x)throw Error('参数必须为整数');});
   const line=[id,command,...args].join(' ')+'\n'; if(line.length>256)throw Error('命令行超过255字节'); return line;
 }
+export function checkDischarge(c){
+  if(c.dischargePositive&&!c.dischargeNegative&&!c.dischargeTicks)throw Error('仅正相放电且计数为 0（W26/W66 = 0x80）可能无输出。请关闭放电或使用非零计数。');
+}
 export function validateWave(c,data) {
   values(schema.wave,c);
+  checkDischarge(c);
   if(!Array.isArray(data)||!data.length||data.length>128||data.some(x=>!Number.isInteger(x)||x<0||x>255))throw Error('样点需为1–128个0–255整数');
   if(c.asymmetric&&data.length!==128)throw Error('非对称模式需要128点（64+64）');
   if(![1,2,4,8,16].includes(c.gain))throw Error('倍率只能是1/2/4/8/16');
